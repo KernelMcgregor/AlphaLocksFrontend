@@ -30,7 +30,7 @@ const recordText = (f) => `${f.wins ?? 0}-${f.losses ?? 0}${f.draws > 0 ? `-${f.
 
 // A corner's portrait over its flag, flush to the cover's edge, fading into the ink
 // toward the middle so the names run over clean ground.
-function Portrait({ fighter, right, won }) {
+export function Portrait({ fighter, right, won }) {
   return (
     <div className={cn('absolute inset-y-0 hidden w-[27%] md:block', right ? 'right-0' : 'left-0')}>
       <div className="absolute inset-0 opacity-70"><WavingFlag countryCode={fighter.country_code} /></div>
@@ -53,7 +53,7 @@ function Corner({ fighter, corner, right, champion, ctx, weightClass, result, st
   const { rank, division } = cornerRank({ ctx, rank: result ? result.rank ?? null : undefined, weightClass })
   return (
     <div className={cn('min-w-0', right && 'text-right')}>
-      <Link to={`/ufc/fighters/${fighter.id}`} className="block hover:opacity-90">
+      <Link to={`/ufc/fighters/${fighter.id}`} className="block hover:opacity-90" data-reveal-key={right ? 'name-blue' : 'name-red'}>
         <span className="block text-[19px] font-semibold leading-tight text-white/80">{fighter.first_name}</span>
         <span className="@container block w-full">
           <span className="block font-display font-extrabold italic uppercase leading-[0.9] tracking-tight"
@@ -62,7 +62,7 @@ function Corner({ fighter, corner, right, champion, ctx, weightClass, result, st
           </span>
         </span>
       </Link>
-      <div className={cn('mt-2 flex flex-wrap items-center gap-1.5', right && 'justify-end')}>
+      <div className={cn('mt-2 flex flex-wrap items-center gap-1.5', right && 'justify-end')} data-reveal-fade>
         <HeroChip className="bg-white text-ink" title={result ? 'Record going into this fight' : undefined}>
           {result?.record || recordText(fighter)}
         </HeroChip>
@@ -105,8 +105,15 @@ function Result({ fight, side }) {
  * @param result    completed fights: { side, records: { red, blue }, ranks: { red, blue } }
  * @param tape      the tale of the tape, set in the middle between the portraits
  * @param children  the row along the bottom of the cover
+ * @param back      the back button (off on the Upcoming dashboard, which is a page of its own)
+ * @param fill      take the parent's height (Upcoming dashboard): the corners stretch with it
+ * @param p4p       a hypothetical bout, scored as if both were the same weight: no weight
+ *                  class chip, since it has none
  */
-export default function FightCover({ fight, ctx, styles, result, rounds, coverRef, tape, cols, children }) {
+// data-reveal* marks the pieces the Hypothetical page's reveal animates: the names, the
+// vs and the event line travel there from its pick cover, the portrait band shrinks to
+// size, and the rest fades in. Inert everywhere else.
+export default function FightCover({ fight, ctx, styles, result, rounds, coverRef, tape, cols, children, back = true, fill = false, p4p = false }) {
   const { red_fighter: red, blue_fighter: blue, event } = fight
   const live = !result && event?.main_card_at && Date.parse(event.main_card_at) > NOW - 6 * 3.6e6
   const side = result?.side
@@ -121,18 +128,18 @@ export default function FightCover({ fight, ctx, styles, result, rounds, coverRe
   })
 
   return (
-    <header ref={coverRef} className="relative shrink-0 overflow-hidden rounded-xl bg-ink text-white">
-      <div className="relative">
+    <header ref={coverRef} className={cn('relative shrink-0 overflow-hidden rounded-xl bg-ink text-white', fill && 'flex h-full flex-col')}>
+      <div className={cn('relative', fill && 'flex min-h-0 flex-1 flex-col justify-center')} data-reveal="inner">
         <Portrait fighter={red} won={side === 'red'} />
         <Portrait fighter={blue} right won={side === 'blue'} />
-        <BackButton fallback="/ufc/events" className="absolute left-4 top-4 z-30 h-8 w-8" />
+        {back && <BackButton fallback="/ufc/events" className="absolute left-4 top-4 z-30 h-8 w-8" />}
 
         <div className="relative z-20 flex flex-col items-center px-4 pb-4 pt-4 md:mx-[21%]">
-          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center">
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center" data-reveal-key="title">
             {event && <EventName name={event.name} className="font-display text-[19px] font-extrabold italic uppercase leading-none tracking-tight" />}
             {event && <span className="text-[11.5px] text-white/60">{formatDate(event.date)}{event.location ? ` · ${event.location}` : ''}</span>}
             <span className="flex gap-1.5 text-[10px] font-extrabold uppercase tracking-wider">
-              <HeroChip>{weightLabel(fight.weight_class)}</HeroChip>
+              {!p4p && <HeroChip>{weightLabel(fight.weight_class)}</HeroChip>}
               {isTitle(fight.weight_class) && <HeroChip className="bg-gold text-ink"><BeltIcon className="h-3 w-3" />Title fight</HeroChip>}
               {rounds && <HeroChip>{rounds} rounds</HeroChip>}
             </span>
@@ -140,7 +147,7 @@ export default function FightCover({ fight, ctx, styles, result, rounds, coverRe
 
           {/* The countdown or the result sits under the event, centred, so each name gets
               half the width between the portraits. */}
-          <div className="mt-2.5 flex justify-center">
+          <div className="mt-2.5 flex justify-center" data-reveal-fade>
             {result ? <Result fight={fight} side={side} />
               : live ? (
                 <div className="flex justify-center [--color-border:rgba(255,255,255,.2)] [--color-card:transparent] [--color-foreground:#fff] [--color-muted-foreground:rgba(255,255,255,.6)]">
@@ -150,15 +157,15 @@ export default function FightCover({ fight, ctx, styles, result, rounds, coverRe
           </div>
           <div className="mt-2 grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4">
             <Corner fighter={red} {...corner('red')} />
-            <span className="font-display text-[34px] font-extrabold italic uppercase leading-none text-white/35">vs</span>
+            <span className="font-display text-[34px] font-extrabold italic uppercase leading-none text-white/35" data-reveal-key="vs">vs</span>
             <Corner fighter={blue} right {...corner('blue')} />
           </div>
-          {tape && <div className={cn('mt-4 w-full max-w-[520px]', DARK)}>{tape}</div>}
+          {tape && <div className={cn('mt-4 w-full max-w-[520px]', DARK)} data-reveal-fade>{tape}</div>}
         </div>
       </div>
 
       {children && (
-        <div className={cn('relative z-20 grid items-center gap-6 border-t border-white/10 px-5 py-3.5', cols || 'lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.5fr)]', DARK)}>
+        <div className={cn('relative z-20 grid items-center gap-6 border-t border-white/10 px-5 py-3.5', cols || 'lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.5fr)]', DARK)} data-reveal-fade>
           {children}
         </div>
       )}
@@ -271,7 +278,7 @@ export function ModelCall({ prediction, methodPrediction, red, blue, hit }) {
 }
 
 // Pinned to the top of the scroll once the cover has gone: both fighters and the tabs.
-export function FightBar({ show, fight, tabs, active, onTab }) {
+export function FightBar({ show, fight, tabs, active, onTab, back = true }) {
   const { red_fighter: red, blue_fighter: blue } = fight
   const name = (f, c, right) => (
     <span className={cn('flex min-w-0 items-center gap-2', right && 'flex-row-reverse')}>
@@ -286,7 +293,7 @@ export function FightBar({ show, fight, tabs, active, onTab }) {
     <div className="pointer-events-none sticky top-0 z-30 h-0">
       <div className={cn('flex h-[52px] items-center gap-3 rounded-xl bg-ink px-3 text-white shadow-lg transition-all duration-200',
         show ? 'pointer-events-auto translate-y-0 opacity-100' : '-translate-y-3 opacity-0')}>
-        <BackButton dark fallback="/ufc/events" className="h-7 w-7 shrink-0" />
+        {back && <BackButton dark fallback="/ufc/events" className="h-7 w-7 shrink-0" />}
         {name(red, CORNERS[0])}
         <span className="shrink-0 text-[11px] font-bold uppercase text-white/50">vs</span>
         {name(blue, CORNERS[1], true)}

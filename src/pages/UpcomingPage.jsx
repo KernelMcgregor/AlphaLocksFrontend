@@ -86,19 +86,19 @@ function Countdown({ event }) {
 
   const days = daysUntil(event.date)
   const byDate = days == null ? '' : days <= 0 ? 'Today' : days === 1 ? 'Tomorrow' : `in ${days} days`
-  if (target == null) return <span className="text-[13px] font-extrabold tabular-nums">{byDate}</span>
+  if (target == null) return <span className="font-display text-[17px] font-extrabold italic leading-none tabular-nums">{byDate}</span>
 
   const left = target - now
   if (left <= 0) {
     return left > -LIVE_FOR_MS ? (
-      <span className="inline-flex items-center gap-1.5 text-[13px] font-extrabold text-primary">
+      <span className="inline-flex items-center gap-1.5 font-display text-[17px] font-extrabold italic uppercase leading-none text-primary">
         <span className="h-2 w-2 animate-pulse rounded-full bg-primary" /> Live
       </span>
-    ) : <span className="text-[13px] font-extrabold">Ended</span>
+    ) : <span className="font-display text-[17px] font-extrabold italic uppercase leading-none">Ended</span>
   }
   const daysLeft = Math.ceil(left / 86400000)
   return (
-    <span className="text-[13px] font-extrabold tabular-nums">
+    <span className="font-display text-[17px] font-extrabold italic leading-none tabular-nums">
       {countdownText(left, `in ${daysLeft} days`)}
     </span>
   )
@@ -116,7 +116,7 @@ function StatusBar({ event }) {
     <div className="@container shrink-0">
       <div className="flex h-10 items-center gap-4 overflow-hidden rounded-lg border border-border bg-muted/40 px-3.5">
         <StatusItem label="Date">
-          <span className="text-[12.5px] font-semibold tabular-nums">{formatDate(event.date)}</span>
+          <span className="font-display text-[17px] font-extrabold italic leading-none tabular-nums">{formatDate(event.date)}</span>
         </StatusItem>
 
         <StatusItem label="Countdown">
@@ -125,7 +125,7 @@ function StatusBar({ event }) {
 
         {event.main_card_at && (
           <StatusItem label="Main card">
-            <span className="text-[12.5px] font-semibold">{startFmt.format(new Date(event.main_card_at))}</span>
+            <span className="font-display text-[17px] font-extrabold italic leading-none">{startFmt.format(new Date(event.main_card_at))}</span>
           </StatusItem>
         )}
 
@@ -142,7 +142,7 @@ function StatusBar({ event }) {
 
         {city && (
           <StatusItem label="Location" show={SHOW_LOCATION}>
-            <span className="text-[12.5px] font-semibold" title={event.location || undefined}>
+            <span className="font-display text-[17px] font-extrabold italic leading-none" title={event.location || undefined}>
               {city}
               {country && <span className="text-muted-foreground">, {country}</span>}
             </span>
@@ -152,7 +152,7 @@ function StatusBar({ event }) {
         {/* Card size. Nothing else up here distinguishes a 13-bout numbered card from a
             one-bout Fight Night, and they are very different pages. */}
         <StatusItem label="Bouts">
-          <span className="text-[13px] font-extrabold tabular-nums">{event.fights.length}</span>
+          <span className="font-display text-[17px] font-extrabold italic leading-none tabular-nums">{event.fights.length}</span>
         </StatusItem>
 
         <StatusItem
@@ -163,7 +163,7 @@ function StatusBar({ event }) {
             </>
           }
         >
-          <span className="text-[13px] font-extrabold tabular-nums">{sum.titleFights}</span>
+          <span className="font-display text-[17px] font-extrabold italic leading-none tabular-nums text-gold-foreground">{sum.titleFights}</span>
         </StatusItem>
 
         <StatusItem
@@ -179,7 +179,7 @@ function StatusBar({ event }) {
               {sum.arbCount}
             </span>
           ) : (
-            <span className="text-[12px] font-bold text-muted-foreground">0</span>
+            <span className="font-display text-[17px] font-extrabold italic leading-none tabular-nums text-muted-foreground">0</span>
           )}
         </StatusItem>
       </div>
@@ -262,16 +262,18 @@ export default function UpcomingPage() {
 
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-3.5 lg:grid-cols-[minmax(0,1fr)_clamp(290px,20%,400px)]">
         <div className="min-h-0">
-          {fight ? <FeaturedFight fight={fight} event={event} /> : null}
+          {fight ? <FeaturedFight fight={fight} /> : null}
         </div>
 
         <div ref={railRef} className="relative min-h-0 overflow-y-auto rounded-xl border border-border bg-card">
           {events.map((e) => (
             <section key={e.id} ref={(el) => { groupRefs.current[e.id] = el }}>
-              <div className="sticky top-0 z-10 flex items-baseline gap-2 border-b border-border bg-muted px-3 py-2">
-                <span className="truncate text-[11.5px] font-extrabold">{e.name}</span>
-                <span className="shrink-0 text-[10px] text-muted-foreground">{formatDate(e.date)}</span>
-                <span className="ml-auto shrink-0 text-[10px] text-muted-foreground">{e.fights.length} fights</span>
+              <div className="sticky top-0 z-10 border-b border-border bg-muted px-3 py-2">
+                <div className="pr-[0.12em] font-display text-[15px] font-extrabold italic uppercase leading-[1.05] tracking-tight">{e.name}</div>
+                <div className="mt-0.5 flex gap-2 text-[10px] text-muted-foreground">
+                  <span>{formatDate(e.date)}</span>
+                  <span className="ml-auto">{e.fights.length} fights</span>
+                </div>
               </div>
               {e.fights.map((f) => (
                 <FightRailCard

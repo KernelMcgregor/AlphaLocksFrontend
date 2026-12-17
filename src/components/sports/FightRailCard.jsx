@@ -27,14 +27,17 @@ function Headshot({ fighter }) {
 
 function Name({ fighter, odds, isPick, align }) {
   return (
-    <div className={cn('min-w-0 pb-2.5', align === 'right' && 'text-right')}>
+    <div className={cn('@container min-w-0 pb-2.5', align === 'right' && 'text-right')}>
       <div className="truncate text-[9px] leading-none text-muted-foreground">{fighter?.first_name}</div>
       <div
         className={cn(
-          'mt-0.5 truncate text-[13px] font-extrabold tracking-tight',
+          'mt-0.5 line-clamp-2 pr-[0.12em] font-display font-extrabold italic uppercase leading-[0.95] tracking-tight',
           isPick ? 'text-foreground' : 'text-muted-foreground',
         )}
         title={fullName(fighter)}
+        // Sized to the column off the longest word (Barlow Condensed ~0.58em a glyph), so
+        // the surname fits whole; a two-word surname wraps between its words.
+        style={{ fontSize: `min(20px, calc(100cqw / ${Math.max(3, ...(fighter?.last_name || 'TBA').split(/\s+/).map((w) => w.length)) * 0.58}))` }}
       >
         {fighter?.last_name || 'TBA'}
       </div>
@@ -67,12 +70,12 @@ export default function FightRailCard({ fight, selected, onSelect }) {
           {weightLabel(fight.weight_class)}
         </span>
         {s.title && (
-          <span className="rounded border border-gold/60 bg-gold/15 px-1 text-[8.5px] font-extrabold uppercase tracking-wide text-gold-foreground">
+          <span className="rounded bg-gold px-1 text-[8.5px] font-extrabold uppercase tracking-wide text-ink">
             Title
           </span>
         )}
         {s.arbRoi != null && (
-          <span className="rounded border border-emerald-500/40 bg-emerald-500/10 px-1 text-[8.5px] font-extrabold uppercase tracking-wide text-emerald-600">
+          <span className={cn('rounded border border-emerald-500/40 bg-emerald-500/10 px-1 text-[8.5px] font-extrabold uppercase tracking-wide', 'text-emerald-600')}>
             Arb
           </span>
         )}
@@ -98,9 +101,9 @@ export default function FightRailCard({ fight, selected, onSelect }) {
           {redPct != null ? (
             <>
               <div className="mt-0.5 flex items-baseline justify-center gap-0.5 tabular-nums">
-                <span className="text-[13px] font-extrabold text-corner-red">{redPct}</span>
+                <span className="font-display text-[17px] font-extrabold italic leading-none text-corner-red">{redPct}</span>
                 <span className="text-[9px] text-muted-foreground/50">/</span>
-                <span className="text-[13px] font-extrabold text-corner-blue">{bluePct}</span>
+                <span className="font-display text-[17px] font-extrabold italic leading-none text-corner-blue">{bluePct}</span>
               </div>
               <div className="mt-1 flex h-1 overflow-hidden rounded-full bg-muted">
                 <span className="block bg-corner-red" style={{ width: `${redPct}%` }} />

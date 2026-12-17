@@ -28,6 +28,7 @@ export const isWomens = (key) => Boolean(key?.startsWith('w_'))
  *  last bouts were catchweights says nothing either way. */
 export const sameLadder = (a, b) => !a || !b || a.sex === b.sex
 
+
 /** Last five completed bouts, newest first, in the shape FeaturedFight's form chips read. */
 export function recentForm(fights, fighterId) {
   return (fights || [])

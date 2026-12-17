@@ -12,9 +12,8 @@
 // route.
 //
 // Completed fights are NOT handled here — see CompletedFightPage.
-import { Brain, Flame, Info, Timer, Trophy } from 'lucide-react'
+import { Flame, Info, Timer, Trophy } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import FightCover, { FightBar, MarketCall, ModelCall, PreviewTeaser } from '../components/hero/FightHero'
 import { ScrollArea } from '../components/ui/scroll-area'
@@ -22,7 +21,6 @@ import { usePastCover } from '../hooks/usePastCover'
 import { familyName, familyOf } from '../lib/styleTraits'
 import StyleMatchup from '../components/fight/StyleMatchup'
 import { useStyleDetail } from '../hooks/useStyleDetail'
-import { PortraitColumn } from '../components/sports/FeaturedFight'
 import FighterImage from '../components/sports/FighterImage'
 import FighterMini from '../components/sports/FighterMini'
 import { SlideTabs } from '../components/ui/slide-tabs'
@@ -135,93 +133,12 @@ function buildVictoryKeys(ctx) {
 
 
 
-// Pinned so the model's read stays on screen while the sections scroll.
-function ModelVerdict({ prediction, methodPrediction, red, blue }) {
-  if (!prediction) {
-    return (
-      <div className="shrink-0 rounded-xl border border-border p-2.5">
-        <div className="text-[9px] font-bold uppercase tracking-wide text-foreground/70">Model</div>
-        <p className="mt-1 text-[11px] text-muted-foreground">No prediction for this fight yet.</p>
-      </div>
-    )
-  }
-
-  const redProb = prediction.red_prob
-  const redPct = Math.round(redProb * 100)
-  const pickRed = prediction.predicted_winner === 'red'
-  const pick = pickRed ? red : blue
-  const pickProb = pickRed ? redProb : 1 - redProb
-  const hasBand = prediction.va_prob_low != null && prediction.va_prob_high != null
-
-  // `full` is matched against predicted_method, which stores the long form.
-  const methods = methodPrediction ? [
-    { label: 'KO/TKO', full: 'KO/TKO', prob: methodPrediction.ko_prob, cls: 'bg-method-ko' },
-    { label: 'Sub', full: 'Submission', prob: methodPrediction.sub_prob, cls: 'bg-method-sub' },
-    { label: 'Dec', full: 'Decision', prob: methodPrediction.dec_prob, cls: 'bg-method-dec' },
-  ].sort((a, b) => b.prob - a.prob) : []
-
-  return (
-    <div className="shrink-0 rounded-xl border border-border p-2.5">
-      {/* Label, pick and number on one line: the rail's remaining height belongs
-          to the radar underneath, and a header row of its own bought nothing. */}
-      <div className="flex items-center gap-1.5">
-        <Brain className="h-3.5 w-3.5 shrink-0 text-primary" />
-        <span className="shrink-0 text-[9px] font-bold uppercase tracking-wide text-foreground/70">Pick</span>
-        <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: pickRed ? CORNERS[0].css : CORNERS[1].css }} />
-        <span className="truncate text-[13px] font-extrabold">{pick.last_name}</span>
-        <span className="ml-auto shrink-0 text-[17px] font-black leading-none tabular-nums">{(pickProb * 100).toFixed(0)}%</span>
-      </div>
-
-      <div className="mt-1 flex items-center gap-0.5">
-        <div className="h-2 rounded-l-full" style={{ width: `${redProb * 100}%`, background: CORNERS[0].css }} />
-        <div className="h-2 rounded-r-full" style={{ width: `${(1 - redProb) * 100}%`, background: CORNERS[1].css }} />
-      </div>
-      <div className="mt-0.5 flex justify-between text-[9.5px] tabular-nums text-muted-foreground">
-        {/* Derive blue from the rounded red rather than rounding independently —
-            0.245 rendered as "25%" and "76%", which sums to 101. */}
-        <span>{red.last_name} {redPct}%</span>
-        <span>{100 - redPct}% {blue.last_name}</span>
-      </div>
-      {hasBand && (
-        <div className="mt-1 text-[9.5px] tabular-nums text-muted-foreground">
-          Calibration range {(prediction.va_prob_low * 100).toFixed(0)}–{(prediction.va_prob_high * 100).toFixed(0)}% for {red.last_name}
-        </div>
-      )}
-
-      {/* Method as one segmented bar rather than three stacked rows: the rail
-          needs the vertical space for the skill radar below, and the split is
-          the whole message — the per-method bar lengths said nothing the
-          segments don't. */}
-      {methods.length > 0 && (
-        <div className="mt-1.5 border-t pt-1.5">
-          <div className="flex h-2 overflow-hidden rounded-full">
-            {methods.map((m, i) => (
-              <div
-                key={m.label}
-                className={cn('h-full', m.cls)}
-                style={{ width: `${m.prob * 100}%` }}
-                title={`${m.full} ${(m.prob * 100).toFixed(0)}%`}
-              />
-            ))}
-          </div>
-          <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
-            {methods.map((m, i) => (
-              <span key={m.label} className="flex items-center gap-1">
-                <span className={cn('h-1.5 w-1.5 rounded-full', m.cls)} />
-                <span className="text-[9.5px] text-muted-foreground">{m.label}</span>
-                <span className="text-[9.5px] font-bold tabular-nums">{(m.prob * 100).toFixed(0)}%</span>
-              </span>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
-  )
-}
-
 // The skill profile, in the Matchup section beside the keys to victory — the radar
 // is the whole-profile view of the same percentiles the keys pick pairs out of.
-function RadarPanel({ series }) {
+// `fill`: scale the chart to the box rather than cap it at 300px wide. The box takes its
+// height from the row (beside the Fighter Comparison on a hypothetical bout), and the
+// chart sits absolutely inside it so it never drives that height itself.
+function RadarPanel({ series, fill = false }) {
   return (
     <div className="flex min-w-0 flex-col rounded-xl border border-border p-2.5">
       <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1">
@@ -234,6 +151,11 @@ function RadarPanel({ series }) {
         ))}
       </div>
       {series.length ? (
+        fill ? (
+          <div className="relative min-h-[260px] flex-1">
+            <div className="absolute inset-0"><RadarChart series={series} fit /></div>
+          </div>
+        ) : (
         <div className="flex min-h-0 flex-1 flex-col">
           {/* Width-driven (capped at 300px) and centred in whatever height the
               keys column gives the row. */}
@@ -241,6 +163,7 @@ function RadarPanel({ series }) {
             <RadarChart series={series} />
           </div>
         </div>
+        )
       ) : (
         <Empty>No pre-fight skill ratings yet.</Empty>
       )}
@@ -399,13 +322,10 @@ function CommonOpponent({ row, red, blue, oppData }) {
 
 
 // ---------------------------------------------------------------------------
-// `flanked` is the hypothetical-bout layout: no left rail, the two portraits flank the
-// scrolling column, and the model's read comes first in it (there is no market to read it
-// against, so the moneyline board is dropped). The page there has its own way out, so no
-// Back button either.
-// `tabsHost`: in the flanked layout the section tabs go into this element (the host
-// page's toolbar) instead of the Layout's header row, which then stays empty and hides.
-export default function UpcomingFightPage({ fight, matchup, flanked = false, tabsHost = null }) {
+// `hypothetical`: a bout the Hypothetical page made up. Same cover and slim bar, but
+// there is no market to read the model against (no moneyline board, no market in the
+// model section, no preview), and the page there has its own way out, so no Back button.
+export default function UpcomingFightPage({ fight, matchup, hypothetical = false }) {
   const { red_fighter: red, blue_fighter: blue, prediction, method_prediction, odds, method_odds, shap_values, preview } = fight
   // Exchange quotes ride along on the fight payload; the price *curves* do not —
   // lib/matchup.js fetches those.
@@ -430,10 +350,9 @@ export default function UpcomingFightPage({ fight, matchup, flanked = false, tab
 
   const redId = red?.id
   const blueId = blue?.id
-  // Each corner's style row, for the hero's family tags and the Styles section. Not on
-  // the Hypothetical page (flanked), which keeps its own layout.
-  const redStyle = useStyleDetail(flanked ? null : redId)
-  const blueStyle = useStyleDetail(flanked ? null : blueId)
+  // Each corner's style row, for the hero's family tags and the Styles section.
+  const redStyle = useStyleDetail(redId)
+  const blueStyle = useStyleDetail(blueId)
   const styles = { red: redStyle.detail, blue: blueStyle.detail }
   const hasStyles = Boolean(styles.red || styles.blue)
 
@@ -729,31 +648,25 @@ export default function UpcomingFightPage({ fight, matchup, flanked = false, tab
   // of its own: it opens the Matchup section, and the full article is its own page.
   // Odds are not here: the market lives in the rail, not the scrolling column.
   const sections = useMemo(() => [
-    flanked && prediction && { key: 'model', label: 'Model' },
     { key: 'matchup', label: 'Matchup' },
     hasStyles && { key: 'styles', label: 'Styles' },
     flow && { key: 'flow', label: 'Fight Flow' },
     { key: 'form', label: 'Form' },
     { key: 'tendencies', label: 'Tendencies' },
-    !flanked && prediction && { key: 'model', label: 'Model & Market' },
-  ].filter(Boolean), [prediction, flow, flanked, hasStyles])
+    prediction && { key: 'model', label: hypothetical ? 'Model' : 'Model & Market' },
+  ].filter(Boolean), [prediction, flow, hypothetical, hasStyles])
 
   // 64: the slim bar pinned over the top of the scroll once the cover has gone.
-  const { scrollRef, register, active, scrollTo } = useScrollSpy(sections, flanked ? 0 : 64)
-  const [coverRef, pastCover] = usePastCover(scrollRef, flanked)
+  const { scrollRef, register, active, scrollTo } = useScrollSpy(sections, 64)
+  const [coverRef, pastCover] = usePastCover(scrollRef, hypothetical)
 
-  // The model's section, rendered first in the flanked layout and last otherwise.
+  // The model's section, last.
   const modelSection = prediction && (
               <Section
                 id="model"
-                title={flanked ? 'Model' : 'Model & Market'}
+                title={hypothetical ? 'Model' : 'Model & Market'}
                 register={register}
               >
-                {flanked && (
-                  <div className="mb-3">
-                    <ModelVerdict prediction={prediction} methodPrediction={method_prediction} red={red} blue={blue} />
-                  </div>
-                )}
                 {waterfall && (() => {
                   const fav = waterfall.side === 'red' ? red : blue
                   const favMarket = value?.sides?.[waterfall.side === 'red' ? 0 : 1]?.implied ?? null
@@ -799,7 +712,7 @@ export default function UpcomingFightPage({ fight, matchup, flanked = false, tab
                     column carries the moneyline edge and its headers the method edge, so the
                     separate "model vs market" and "method market" panels are gone; the board
                     stays for per-book prices. */}
-                <div className={cn('grid gap-3', !flanked && 'lg:grid-cols-2')}>
+                <div className={cn('grid gap-3', !hypothetical && 'lg:grid-cols-2')}>
                   <div className="flex flex-col rounded-xl border border-border p-3">
                     {method_prediction?.red_ko_prob != null ? (
                       <OutcomeGrid
@@ -812,7 +725,7 @@ export default function UpcomingFightPage({ fight, matchup, flanked = false, tab
                         winMarket={winMarket}
                         source={outcomeMarket?.source}
                         onHighlight={fight.round_prediction ? setOutcomeFocus : undefined}
-                        noMarket={flanked}
+                        noMarket={hypothetical}
                       />
                     ) : (
                       <>
@@ -822,7 +735,7 @@ export default function UpcomingFightPage({ fight, matchup, flanked = false, tab
                     )}
                   </div>
 
-                  {!flanked && <div className="rounded-xl border border-border p-3">
+                  {!hypothetical && <div className="rounded-xl border border-border p-3">
                     <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
                       <span className="text-[13px] font-extrabold tracking-tight">Moneyline board</span>
                       <span className="text-[9.5px] text-muted-foreground">
@@ -951,10 +864,45 @@ export default function UpcomingFightPage({ fight, matchup, flanked = false, tab
               </Section>
             )
 
+  // Each fighter's career averages, row by row. Full width under the radar and the keys
+  // on a booked bout; on a hypothetical one (no stat projection, so no keys) it takes the
+  // keys' place beside the radar, one column wide.
+  const comparison = (
+    <div className={cn('min-w-0 rounded-xl border border-border p-3', !hypothetical && 'mt-3')}>
+      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+        <div className="flex items-baseline gap-2">
+          <span className="text-[13px] font-extrabold tracking-tight">Fighter Comparison</span>
+          <Tip content={<span className="text-[11px]">Each fighter&apos;s own career average. Both dots are &quot;what this fighter does&quot;, so the row compares like with like.</span>}>
+            <Info className="h-3 w-3 cursor-help text-muted-foreground/60" />
+          </Tip>
+        </div>
+        <TwoWayLegend selfLabel={red.last_name} oppLabel={blue.last_name}
+            selfClass={CORNERS[0].bar} oppClass={CORNERS[1].bar} />
+      </div>
+      {!loaded ? (
+        <Empty>Loading career stats…</Empty>
+      ) : headToHead.length ? (
+        // Full width now, so every row shows. Two columns, not three:
+        // each row's value labels are absolutely positioned above its
+        // dots and overhang the track, so at three columns they ran
+        // into the neighbouring row's label.
+        <div className={cn('grid grid-cols-1 gap-x-8', !hypothetical && 'md:grid-cols-2')}>
+          {headToHead.map((r) => (
+            <DumbbellRow
+              key={r.key} label={r.label} self={r.self} opp={r.opp} fmt={r.fmt}
+              selfClass={CORNERS[0].bar} oppClass={CORNERS[1].bar}
+              selfTextClass="text-corner-red" oppTextClass="text-corner-blue"
+            />
+          ))}
+        </div>
+      ) : (
+        <Empty>Neither fighter has a computed career-stat line yet.</Empty>
+      )}
+    </div>
+  )
+
   const body = (
           <div className="flex flex-col gap-5 [&>section+section]:border-t-2 [&>section+section]:border-foreground [&>section+section]:pt-5">
-            {flanked && modelSection}
-
             {/* ---- Matchup: the written read, the two profiles, and the routes ---- */}
             <Section
               id="matchup"
@@ -964,9 +912,10 @@ export default function UpcomingFightPage({ fight, matchup, flanked = false, tab
               {/* The skill radar beside the routes to a win, then both careers
                   across the full width. */}
               <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-                <RadarPanel series={radarSeries} />
+                <RadarPanel series={radarSeries} fill={hypothetical} />
 
-                {/* ---- Keys to victory ---- */}
+                {/* ---- Keys to victory (booked bouts; a hypothetical one shows the comparison) ---- */}
+                {hypothetical ? comparison : (
                 <div className="min-w-0 rounded-xl border border-border p-3">
                   <div className="mb-2 flex flex-wrap items-baseline gap-2">
                     <span className="text-[13px] font-extrabold tracking-tight">Keys to victory</span>
@@ -1003,39 +952,10 @@ export default function UpcomingFightPage({ fight, matchup, flanked = false, tab
                     </Empty>
                   )}
                 </div>
-              </div>
-
-              <div className="mt-3 rounded-xl border border-border p-3">
-                <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-[13px] font-extrabold tracking-tight">Fighter Comparison</span>
-                    <Tip content={<span className="text-[11px]">Each fighter&apos;s own career average. Both dots are &quot;what this fighter does&quot;, so the row compares like with like.</span>}>
-                      <Info className="h-3 w-3 cursor-help text-muted-foreground/60" />
-                    </Tip>
-                  </div>
-                  <TwoWayLegend selfLabel={red.last_name} oppLabel={blue.last_name}
-                      selfClass={CORNERS[0].bar} oppClass={CORNERS[1].bar} />
-                </div>
-                {!loaded ? (
-                  <Empty>Loading career stats…</Empty>
-                ) : headToHead.length ? (
-                  // Full width now, so every row shows. Two columns, not three:
-                  // each row's value labels are absolutely positioned above its
-                  // dots and overhang the track, so at three columns they ran
-                  // into the neighbouring row's label.
-                  <div className="grid grid-cols-1 gap-x-8 md:grid-cols-2">
-                    {headToHead.map((r) => (
-                      <DumbbellRow
-                        key={r.key} label={r.label} self={r.self} opp={r.opp} fmt={r.fmt}
-                        selfClass={CORNERS[0].bar} oppClass={CORNERS[1].bar}
-                        selfTextClass="text-corner-red" oppTextClass="text-corner-blue"
-                      />
-                    ))}
-                  </div>
-                ) : (
-                  <Empty>Neither fighter has a computed career-stat line yet.</Empty>
                 )}
               </div>
+
+              {!hypothetical && comparison}
             </Section>
 
             {hasStyles && (
@@ -1093,7 +1013,7 @@ export default function UpcomingFightPage({ fight, matchup, flanked = false, tab
                           />
                         </div>
 
-                        {c?.division_info?.division_change && (
+                        {!hypothetical && c?.division_info?.division_change && (
                           <div className="mt-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[10.5px] font-semibold text-amber-700">
                             Moving from {c.division_info.previous_division}
                           </div>
@@ -1238,60 +1158,26 @@ export default function UpcomingFightPage({ fight, matchup, flanked = false, tab
               )}
             </Section>
 
-            {!flanked && modelSection}
+            {modelSection}
 
             <AssignedOfficials fightId={fight.id} />
 
           </div>
   )
 
-  // The Hypothetical page keeps its own layout: portraits flanking one scrolling column.
-  if (!flanked) {
-    return (
-      <div className="flex h-full min-h-0 flex-col overflow-hidden">
-        <ScrollArea viewportRef={scrollRef} className="min-h-0 flex-1" viewportClassName="relative">
-          <FightBar show={pastCover} fight={fight} tabs={sections} active={active} onTab={scrollTo} />
-          <FightCover coverRef={coverRef} fight={fight} ctx={ctx} styles={styles} rounds={ctx?.scheduled_rounds}
-            tape={<MatchupCard red={red} blue={blue} ctx={ctx} weightClass={fight.weight_class} tapeOnly bare
-              families={{ red: familyOf(styles.red) || familyName(fight.styles?.red), blue: familyOf(styles.blue) || familyName(fight.styles?.blue) }} />}>
-            <ModelCall prediction={prediction} methodPrediction={method_prediction} red={red} blue={blue} />
-            <MarketCall fight={fight} />
-            {preview?.content && <PreviewTeaser fight={fight} />}
-          </FightCover>
-          <div className="mt-3 rounded-xl border border-border bg-card p-4">{body}</div>
-        </ScrollArea>
-      </div>
-    )
-  }
-
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3 overflow-hidden">
-      {flanked && tabsHost && createPortal(
-        <SlideTabs size="sm" value={active} onChange={scrollTo} tabs={sections} />, tabsHost,
-      )}
-
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden lg:flex-row">
-      {/* ---------------- LEFT: the fight itself ---------------- */}
-      {/* 320px, down from 360: the tale of the tape and both odds boards still
-          fit, and the 40px go to the sections, where the charts actually use them. */}
-      {flanked && (
-        <div className="hidden min-h-0 w-[clamp(150px,17%,260px)] shrink-0 overflow-hidden rounded-xl border border-border bg-card lg:flex lg:flex-col [&>a]:flex-1">
-          <PortraitColumn fighter={red} corner="red" ctxSide={ctx?.red} weightClass={fight.weight_class} />
-        </div>
-      )}
-
-      {/* ---------------- RIGHT: one scroll, many sections ---------------- */}
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-card">
-        <div ref={scrollRef} className="relative min-h-0 flex-1 overflow-y-auto p-4">
-          {body}
-        </div>
-      </div>
-      {flanked && (
-        <div className="hidden min-h-0 w-[clamp(150px,17%,260px)] shrink-0 overflow-hidden rounded-xl border border-border bg-card lg:flex lg:flex-col [&>a]:flex-1">
-          <PortraitColumn fighter={blue} corner="blue" ctxSide={ctx?.blue} weightClass={fight.weight_class} />
-        </div>
-      )}
-      </div>
+    <div className="flex h-full min-h-0 flex-col overflow-hidden">
+      <ScrollArea viewportRef={scrollRef} className="min-h-0 flex-1" viewportClassName="relative">
+        <FightBar show={pastCover} fight={fight} tabs={sections} active={active} onTab={scrollTo} back={!hypothetical} />
+        <FightCover coverRef={coverRef} fight={fight} ctx={ctx} styles={styles} rounds={ctx?.scheduled_rounds} back={!hypothetical} p4p={hypothetical}
+          tape={<MatchupCard red={red} blue={blue} ctx={ctx} weightClass={fight.weight_class} tapeOnly bare
+            families={{ red: familyOf(styles.red) || familyName(fight.styles?.red), blue: familyOf(styles.blue) || familyName(fight.styles?.blue) }} />}>
+          <ModelCall prediction={prediction} methodPrediction={method_prediction} red={red} blue={blue} />
+          {!hypothetical && <MarketCall fight={fight} />}
+          {preview?.content && <PreviewTeaser fight={fight} />}
+        </FightCover>
+        <div className="mt-3 rounded-xl border border-border bg-card p-4">{body}</div>
+      </ScrollArea>
     </div>
   )
 }

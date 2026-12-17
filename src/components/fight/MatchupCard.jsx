@@ -151,7 +151,8 @@ const finishPct = (f) => {
 // two portraits, where the header and the box would only repeat what is around them.
 // `families`: { red, blue } style-family names, the Style row's fallback when UFC.com lists
 // neither fighter's style.
-export default function MatchupCard({ red, blue, ctx, weightClass, result, tapeOnly = false, bare = false, families }) {
+// `keep`: the row labels a `bare` tape shows (the cover's essentials by default).
+export default function MatchupCard({ red, blue, ctx, weightClass, result, tapeOnly = false, bare = false, families, keep = ESSENTIAL }) {
   const past = Boolean(result)
   const rows = [
     !past && { label: 'Age', r: ctx?.red?.age, b: ctx?.blue?.age, fmt: (v) => `${v} yrs` },
@@ -187,7 +188,7 @@ export default function MatchupCard({ red, blue, ctx, weightClass, result, tapeO
     // A row where neither side has a value drops out rather than showing dashes.
   ].filter((row) => row && (row.r != null || row.b != null))
     // The cover keeps the essentials only.
-    .filter((row) => !bare || ESSENTIAL.has(row.label))
+    .filter((row) => !bare || keep.has(row.label))
 
   const outcome = (side) => {
     if (!result?.winnerSide) return null
